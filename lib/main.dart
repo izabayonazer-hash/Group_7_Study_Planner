@@ -1,450 +1,677 @@
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+import 'database_helper.dart';
 
-void main() => runApp(const StudyPlannerApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-class StudyPlannerApp extends StatelessWidget {
-  const StudyPlannerApp({super.key});
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  runApp(const MyStudyPlannerApp());
+}
+
+// STATIC: Main application and app theme.
+class MyStudyPlannerApp extends StatelessWidget {
+  const MyStudyPlannerApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'Study Planner',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF5267D8),
-            surface: const Color(0xFFF7F8FC),
-          ),
-          scaffoldBackgroundColor: const Color(0xFFF7F8FC),
-          cardTheme: CardThemeData(
-            elevation: 0,
-            color: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: const BorderSide(color: Color(0xFFE9EAF1)),
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'My Study Planner',
+
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: Colors.white,
+
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF6366F1),
+          brightness: Brightness.light,
+        ),
+
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black87,
+          elevation: 0,
+        ),
+      ),
+
+      home: const StudyPlannerHome(),
+    );
+  }
+}
+
+// STATIC: Reusable card for displaying statistics.
+class StatCard extends StatelessWidget {
+  final String title;
+  final int value;
+  final Color color;
+  final IconData icon;
+
+  const StatCard({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(16),
+      ),
+
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 26),
+          const SizedBox(height: 12),
+
+          Text(
+            value.toString(),
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
             ),
           ),
-        ),
-        home: const PlannerHomePage(),
-      );
+
+          const SizedBox(height: 4),
+
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-enum TaskFilter { all, pending, completed }
-
-class StudyTask {
-  StudyTask(this.title, {this.isCompleted = false});
-  final String title;
-  bool isCompleted;
-}
-
-class PlannerHomePage extends StatefulWidget {
-  const PlannerHomePage({super.key});
+// STATIC: Main study planner screen.
+class StudyPlannerHome extends StatefulWidget {
+  const StudyPlannerHome({super.key});
 
   @override
-  State<PlannerHomePage> createState() => _PlannerHomePageState();
+  State<StudyPlannerHome> createState() => _StudyPlannerHomeState();
 }
 
-class _PlannerHomePageState extends State<PlannerHomePage> {
-  final List<StudyTask> _tasks = [
-    StudyTask('Review Flutter widget basics'),
-    StudyTask('Complete Java assignment'),
-    StudyTask('Practice computer networking', isCompleted: true),
-  ];
-  TaskFilter _filter = TaskFilter.all;
-  final TextEditingController _searchController = TextEditingController();
-  bool _searchOpen = false;
+class _StudyPlannerHomeState extends State<StudyPlannerHome> {
 
-  int get _completed => _tasks.where((task) => task.isCompleted).length;
-  List<StudyTask> get _visibleTasks => _tasks.where((task) {
-        if (!_matchesFilter(task)) return false;
-        return task.title
-            .toLowerCase()
-            .contains(_searchController.text.trim().toLowerCase());
-      }).toList();
+  // CONNECTION: Connects this screen to the database helper.
+  final DatabaseHelper _databaseHelper = DatabaseHelper();
 
-  bool _matchesFilter(StudyTask task) {
-    switch (_filter) {
-      case TaskFilter.pending:
-        return !task.isCompleted;
-      case TaskFilter.completed:
-        return task.isCompleted;
-      case TaskFilter.all:
-        return true;
+  // LOGIC: Stores goals retrieved from Firebase.
+  List<Map<String, dynamic>> goals = [];
+
+  bool isLoading = true;
+  String? loadError;
+
+  // LOGIC: Loads saved goals when the screen opens.
+  @override
+  void initState() {
+    super.initState();
+    loadGoals();
+  }
+
+  // LOGIC: Gets goals from Firebase.
+  Future<void> loadGoals() async {
+    setState(() {
+      isLoading = true;
+      loadError = null;
+    });
+
+    try {
+      final savedGoals = await _databaseHelper.getGoals();
+
+      if (!mounted) return;
+
+      setState(() {
+        goals = savedGoals;
+        isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        loadError = 'Could not load your goals. Please try again.';
+      });
+    }
+  }
+
+  // LOGIC: Calculates the total study hours.
+  int get totalHours {
+    return goals.fold(
+      0,
+      (total, goal) => total + (goal['hours'] as int),
+    );
+  }
+
+  // LOGIC: Counts completed goals.
+  int get completedGoals {
+    return goals.where((goal) => goal['done'] == true).length;
+  }
+
+  // LOGIC: Counts goals that are not completed.
+  int get remainingGoals {
+    return goals.where((goal) => goal['done'] == false).length;
+  }
+
+  // LOGIC: Displays an error message.
+  void showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  // LOGIC: Changes a goal's completion status in Firebase.
+  Future<void> toggleGoal(int index) async {
+    final goal = goals[index];
+    final String id = goal['id'] as String;
+    final bool newStatus = !(goal['done'] as bool);
+
+    try {
+      await _databaseHelper.updateGoal(id, newStatus);
+
+      if (!mounted) return;
+
+      setState(() {
+        goals[index]['done'] = newStatus;
+      });
+    } catch (error) {
+      showError('Could not update the goal. Please try again.');
+    }
+  }
+
+  // LOGIC: Deletes a selected goal from Firebase.
+  Future<void> deleteGoal(int index) async {
+    final String id = goals[index]['id'] as String;
+
+    try {
+      await _databaseHelper.deleteGoal(id);
+
+      if (!mounted) return;
+
+      setState(() {
+        goals.removeAt(index);
+      });
+    } catch (error) {
+      showError('Could not delete the goal. Please try again.');
+    }
+  }
+
+  // LOGIC: Opens the Add Goal screen and saves the new goal.
+  Future<void> addGoal() async {
+    final newGoal = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AddGoalScreen(),
+      ),
+    );
+
+    if (!mounted || newGoal == null) {
+      return;
+    }
+
+    try {
+      final String id = await _databaseHelper.addGoal(
+        newGoal['subject'] as String,
+        newGoal['hours'] as int,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        goals.add({
+          'id': id,
+          ...newGoal,
+        });
+      });
+    } catch (error) {
+      showError('Could not save your goal. Please try again.');
     }
   }
 
   @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+
+      // STATIC: App bar.
+      appBar: AppBar(
+        title: const Text(
+          'My Study Planner',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+          ),
+        ),
+        centerTitle: true,
+        backgroundColor: Colors.white,
+      ),
+
+      // STATIC: Main screen content.
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'My Study Goals',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+
+            const SizedBox(height: 6),
+
+            const Text(
+              'Study smart and stay on track.',
+              style: TextStyle(
+                color: Colors.black54,
+                fontSize: 14,
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // STATIC: Three statistics cards.
+            // CONNECTION: Each card receives its value from the getters.
+            Row(
+              children: [
+                Expanded(
+                  child: StatCard(
+                    title: 'Total Hours',
+                    value: totalHours,
+                    color: const Color(0xFF38BDF8),
+                    icon: Icons.access_time,
+                  ),
+                ),
+
+                const SizedBox(width: 10),
+
+                Expanded(
+                  child: StatCard(
+                    title: 'Completed',
+                    value: completedGoals,
+                    color: const Color(0xFF34D399),
+                    icon: Icons.check_circle,
+                  ),
+                ),
+
+                const SizedBox(width: 10),
+
+                Expanded(
+                  child: StatCard(
+                    title: 'Remaining',
+                    value: remainingGoals,
+                    color: const Color(0xFFA78BFA),
+                    icon: Icons.pending_actions,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 25),
+
+            const Text(
+              'Your Goals',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // CONNECTION: Displays goals retrieved from Firebase.
+            Expanded(
+              child: isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(),
+                    )
+
+                  : loadError != null
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                loadError!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.black54,
+                                ),
+                              ),
+
+                              const SizedBox(height: 12),
+
+                              ElevatedButton(
+                                onPressed: loadGoals,
+                                child: const Text('Try Again'),
+                              ),
+                            ],
+                          ),
+                        )
+
+                      : goals.isEmpty
+
+                          // STATIC: Message shown when there are no goals.
+                          ? const Center(
+                              child: Text(
+                                'No study goals yet.\nTap + to add your first goal.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.black54,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            )
+
+                          // CONNECTION: Builds the list of saved goals.
+                          : ListView.builder(
+                              itemCount: goals.length,
+
+                              itemBuilder: (context, index) {
+                                final goal = goals[index];
+                                final isDone = goal['done'] as bool;
+
+                                return Card(
+                                  color: const Color(0xFFF1F5F9),
+                                  elevation: 0,
+                                  margin: const EdgeInsets.only(bottom: 10),
+
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+
+                                  child: ListTile(
+                                    // CONNECTION: Tapping the goal marks it complete.
+                                    onTap: () => toggleGoal(index),
+
+                                    // CONNECTION: Checkbox updates the goal status.
+                                    leading: Checkbox(
+                                      value: isDone,
+                                      activeColor: const Color(0xFF34D399),
+                                      onChanged: (_) => toggleGoal(index),
+                                    ),
+
+                                    title: Text(
+                                      goal['subject'] as String,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+
+                                        decoration: isDone
+                                            ? TextDecoration.lineThrough
+                                            : TextDecoration.none,
+
+                                        color: isDone
+                                            ? Colors.grey
+                                            : Colors.black87,
+                                      ),
+                                    ),
+
+                                    subtitle: Text(
+                                      '${goal['hours']} study hours',
+                                      style: const TextStyle(
+                                        color: Colors.black54,
+                                      ),
+                                    ),
+
+                                    // CONNECTION: Deletes the goal from Firebase.
+                                    trailing: IconButton(
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        color: Colors.redAccent,
+                                      ),
+                                      onPressed: () => deleteGoal(index),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+            ),
+          ],
+        ),
+      ),
+
+      // CONNECTION: Opens the Add Goal screen.
+      floatingActionButton: FloatingActionButton(
+        onPressed: addGoal,
+        backgroundColor: const Color.fromARGB(255, 99, 241, 132),
+
+        child: const Icon(
+          Icons.add,
+          color: Colors.black,
+        ),
+      ),
+    );
+  }
+}
+
+// STATIC: Screen for creating a new study goal.
+class AddGoalScreen extends StatefulWidget {
+  const AddGoalScreen({super.key});
+
+  @override
+  State<AddGoalScreen> createState() => _AddGoalScreenState();
+}
+
+class _AddGoalScreenState extends State<AddGoalScreen> {
+
+  // LOGIC: Controllers read the information entered by the user.
+  final TextEditingController _subjectController =
+      TextEditingController();
+
+  final TextEditingController _hoursController =
+      TextEditingController();
+
+  // LOGIC: Identifies and validates the form.
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  // LOGIC: Checks the form and returns the new goal.
+  void saveGoal() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final newGoal = {
+      'subject': _subjectController.text.trim(),
+      'hours': int.parse(_hoursController.text.trim()),
+      'done': false,
+    };
+
+    // CONNECTION: Sends the new goal back to the home screen.
+    Navigator.pop(context, newGoal);
+  }
+
+  // LOGIC: Releases controllers when the screen is closed.
+  @override
   void dispose() {
-    _searchController.dispose();
+    _subjectController.dispose();
+    _hoursController.dispose();
     super.dispose();
   }
 
-  Future<void> _refreshTasks() async {
-    await Future<void>.delayed(const Duration(milliseconds: 350));
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _showAddTaskDialog() async {
-    final title = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        final controller = TextEditingController();
-        return AlertDialog(
-          title: const Text('Add a study task'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            onSubmitted: (value) => Navigator.pop(context, value),
-            decoration: const InputDecoration(
-              hintText: 'e.g. Review biology notes',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('Add task'),
-            ),
-          ],
-        );
-      },
-    );
-    if (!mounted || title == null || title.trim().isEmpty) return;
-    setState(() {
-      _tasks.insert(0, StudyTask(title.trim()));
-      _filter = TaskFilter.all;
-    });
-  }
-
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final desktop = constraints.maxWidth >= 900;
-          final content = _buildContent(desktop);
-          if (!desktop) return content;
-          return Scaffold(
-            body: Row(
-              children: [
-                NavigationRail(
-                  extended: constraints.maxWidth >= 1100,
-                  selectedIndex: 0,
-                  leading: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 28),
-                    child: Icon(Icons.auto_stories_rounded,
-                        color: Theme.of(context).colorScheme.primary,
-                        size: 32),
-                  ),
-                  destinations: const [
-                    NavigationRailDestination(
-                      icon: Icon(Icons.dashboard_outlined),
-                      selectedIcon: Icon(Icons.dashboard_rounded),
-                      label: Text('Dashboard'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.checklist_rounded),
-                      label: Text('My tasks'),
-                    ),
-                  ],
-                ),
-                const VerticalDivider(width: 1),
-                Expanded(child: content),
-              ],
-            ),
-            floatingActionButton: FloatingActionButton.extended(
-              onPressed: _showAddTaskDialog,
-              icon: const Icon(Icons.add),
-              label: const Text('Add task'),
-            ),
-          );
-        },
-      );
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
 
-  Widget _buildContent(bool desktop) => Scaffold(
-        appBar: desktop
-            ? null
-            : AppBar(
-                title: const Text('Study Planner'),
-                actions: [
-                  IconButton(
-                    tooltip: 'Add task',
-                    onPressed: _showAddTaskDialog,
-                    icon: const Icon(Icons.add_rounded),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ),
-        body: SafeArea(
-          top: desktop,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1100),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: desktop ? 40 : 20,
-                  vertical: desktop ? 32 : 18,
+      // STATIC: Add Goal app bar.
+      appBar: AppBar(
+        title: const Text(
+          'Add New Goal',
+          style: TextStyle(color: Colors.black87),
+        ),
+        backgroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.black87),
+      ),
+
+      // STATIC: Add Goal form layout.
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+
+        child: Form(
+          key: _formKey,
+
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Create A Study Goal',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      desktop ? 'Your study dashboard' : 'Hello, Student! 👋',
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+              ),
+
+              const SizedBox(height: 25),
+
+              // STATIC: Subject input field.
+              TextFormField(
+                controller: _subjectController,
+                style: const TextStyle(color: Colors.black87),
+
+                decoration: InputDecoration(
+                  labelText: 'Subject or Goal Name',
+                  labelStyle: const TextStyle(color: Colors.black54),
+                  hintText: 'Example: Flutter Programming',
+                  hintStyle: const TextStyle(color: Colors.black38),
+
+                  prefixIcon: const Icon(
+                    Icons.book,
+                    color: Colors.black54,
+                  ),
+
+                  filled: true,
+                  fillColor: const Color(0xFFF1F5F9),
+
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+
+                // LOGIC: Checks that the subject is not empty.
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter a subject name';
+                  }
+
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 20),
+
+              // STATIC: Study hours input field.
+              TextFormField(
+                controller: _hoursController,
+                keyboardType: TextInputType.number,
+
+                // CONNECTION: Allows digits only in the hours field.
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
+
+                style: const TextStyle(color: Colors.black87),
+
+                decoration: InputDecoration(
+                  labelText: 'Study Hours',
+                  labelStyle: const TextStyle(color: Colors.black54),
+                  hintText: 'Example: 3',
+                  hintStyle: const TextStyle(color: Colors.black38),
+
+                  prefixIcon: const Icon(
+                    Icons.access_time,
+                    color: Colors.black54,
+                  ),
+
+                  filled: true,
+                  fillColor: const Color(0xFFF1F5F9),
+
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+
+                // LOGIC: Checks that hours are greater than zero.
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter the study hours';
+                  }
+
+                  final hours = int.tryParse(value.trim());
+
+                  if (hours == null || hours <= 0) {
+                    return 'Enter a number greater than zero';
+                  }
+
+                  return null;
+                },
+              ),
+
+              const SizedBox(height: 30),
+
+              // STATIC: Cancel and Save buttons.
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      // CONNECTION: Closes the form without saving.
+                      onPressed: () {
+                        Navigator.pop(context);
+                      },
+
+                      child: const Text('Cancel'),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Make a little progress every day.',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: Colors.black54,
-                          ),
-                    ),
-                    const SizedBox(height: 24),
-                    _buildFilters(),
-                    const SizedBox(height: 16),
-                    _buildSummary(),
-                    const SizedBox(height: 28),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text('Your tasks',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(fontWeight: FontWeight.bold)),
-                        ),
-                        IconButton(
-                          tooltip: _searchOpen ? 'Close search' : 'Search tasks',
-                          onPressed: () => setState(() {
-                            _searchOpen = !_searchOpen;
-                            if (!_searchOpen) _searchController.clear();
-                          }),
-                          icon: Icon(_searchOpen ? Icons.close : Icons.search),
-                        ),
-                        if (desktop)
-                          FilledButton.icon(
-                            onPressed: _showAddTaskDialog,
-                            icon: const Icon(Icons.add),
-                            label: const Text('New task'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (_searchOpen) ...[
-                      TextField(
-                        controller: _searchController,
-                        autofocus: true,
-                        onChanged: (_) => setState(() {}),
-                        decoration: InputDecoration(
-                          hintText: 'Search your tasks',
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: IconButton(
-                            tooltip: 'Clear search',
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() {});
-                            },
-                            icon: const Icon(Icons.clear),
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  Expanded(
+                    child: ElevatedButton(
+                      // CONNECTION: Validates and returns the new goal.
+                      onPressed: saveGoal,
+
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF6366F1),
+                        foregroundColor: Colors.white,
+
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                    ],
-                    Expanded(child: _buildTaskList()),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        floatingActionButton: desktop
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: _showAddTaskDialog,
-                icon: const Icon(Icons.add),
-                label: const Text('Add task'),
-              ),
-      );
 
-  Widget _buildSummary() {
-    final pending = _tasks.length - _completed;
-    final cards = [
-      _StatCard(
-        label: 'Total tasks',
-        value: '${_tasks.length}',
-        icon: Icons.menu_book_rounded,
-        color: const Color(0xFF5267D8),
-      ),
-      _StatCard(
-        label: 'Completed',
-        value: '$_completed',
-        icon: Icons.task_alt_rounded,
-        color: const Color(0xFF21966B),
-      ),
-      _StatCard(
-        label: 'To do',
-        value: '$pending',
-        icon: Icons.schedule_rounded,
-        color: const Color(0xFFE69737),
-      ),
-    ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 560) {
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (var i = 0; i < cards.length; i++) ...[
-                  SizedBox(width: 190, child: cards[i]),
-                  if (i != cards.length - 1) const SizedBox(width: 10),
+                      child: const Text('Save Goal'),
+                    ),
+                  ),
                 ],
-              ],
-            ),
-          );
-        }
-        return Row(
-          children: [
-            for (var i = 0; i < cards.length; i++) ...[
-              Expanded(child: cards[i]),
-              if (i != cards.length - 1) const SizedBox(width: 14),
-            ],
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildFilters() => Wrap(
-        spacing: 8,
-        children: [
-          for (final filter in TaskFilter.values)
-            ChoiceChip(
-              label: Text(switch (filter) {
-                TaskFilter.all => 'All (${_tasks.length})',
-                TaskFilter.pending => 'To do (${_tasks.length - _completed})',
-                TaskFilter.completed => 'Completed ($_completed)',
-              }),
-              selected: _filter == filter,
-              onSelected: (_) => setState(() => _filter = filter),
-            ),
-        ],
-      );
-
-  Widget _buildTaskList() {
-    final visible = _visibleTasks;
-    if (visible.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.event_note_rounded,
-                size: 48, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 12),
-            Text(
-                _tasks.isEmpty
-                    ? 'No tasks yet'
-                    : _searchController.text.trim().isNotEmpty
-                        ? 'No matching tasks'
-                        : 'Nothing in this filter',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(_tasks.isEmpty
-                ? 'Add a task to get your study plan started.'
-                : _searchController.text.trim().isNotEmpty
-                    ? 'Try another search term.'
-                    : 'Try a different task filter.'),
-          ],
-        ),
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: _refreshTasks,
-      displacement: 28,
-      child: ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 90, top: 4),
-        itemCount: visible.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          final task = visible[index];
-          return Card(
-            child: CheckboxListTile(
-              value: task.isCompleted,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: Text(
-                task.title,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  decoration: task.isCompleted ? TextDecoration.lineThrough : null,
-                  color: task.isCompleted ? Colors.black45 : null,
-                ),
-              ),
-              subtitle: Text(task.isCompleted ? 'Completed' : 'Study goal'),
-              secondary: IconButton(
-                tooltip: 'Delete task',
-                icon: const Icon(Icons.delete_outline_rounded),
-                onPressed: () => setState(() => _tasks.remove(task)),
-              ),
-              onChanged: (value) => setState(() => task.isCompleted = value ?? false),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 23,
-                backgroundColor: color.withValues(alpha: 0.12),
-                child: Icon(icon, color: color),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: const TextStyle(color: Colors.black54)),
-                    const SizedBox(height: 4),
-                    Text(value,
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.bold)),
-                  ],
-                ),
               ),
             ],
           ),
         ),
-      );
+      ),
+    );
+  }
 }
