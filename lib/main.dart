@@ -1,4 +1,5 @@
-import 'package:flutter/widget_previews.dart';
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -23,7 +24,7 @@ class MyStudyPlannerApp extends StatelessWidget {
         theme: ThemeData(
           useMaterial3: true,
           brightness: Brightness.light,
-          scaffoldBackgroundColor: Colors.white,
+          scaffoldBackgroundColor: const Color.fromARGB(255, 248, 246, 246),
           colorScheme: ColorScheme.fromSeed(
             seedColor: const Color(0xFF376B68),
             brightness: Brightness.light,
@@ -43,14 +44,12 @@ class StatCard extends StatelessWidget {
   final String title;
   final int value;
   final Color color;
-  final IconData icon;
 
   const StatCard({
     super.key,
     required this.title,
     required this.value,
     required this.color,
-    required this.icon,
   });
 
   @override
@@ -63,8 +62,6 @@ class StatCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 26),
-            const SizedBox(height: 12),
             Text(
               '$value',
               style: const TextStyle(
@@ -74,7 +71,10 @@ class StatCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(title, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+            Text(
+              title,
+              style: const TextStyle(color: Colors.black54, fontSize: 13),
+            ),
           ],
         ),
       );
@@ -149,9 +149,12 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
           .toList();
 
   // LOGIC: Calculates statistics from all saved goals.
-  int get totalHours => goals.fold(0, (sum, goal) => sum + (goal['hours'] as int));
-  int get completedGoals => goals.where((goal) => goal['done'] == true).length;
-  int get remainingGoals => goals.where((goal) => goal['done'] == false).length;
+  int get totalHours =>
+      goals.fold(0, (sum, goal) => sum + (goal['hours'] as int));
+  int get completedGoals =>
+      goals.where((goal) => goal['done'] == true).length;
+  int get remainingGoals =>
+      goals.where((goal) => goal['done'] == false).length;
 
   void showError(String message) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(message)));
@@ -235,60 +238,64 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
               )
             : const Text(
                 'My Study Planner',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
+                style: TextStyle(
+                    fontWeight: FontWeight.bold, color: Colors.black87),
               ),
         centerTitle: !isSearching,
         backgroundColor: Colors.white,
         actions: [
           IconButton(
             tooltip: isSearching ? 'Close search' : 'Search goals',
-            icon: Icon(isSearching ? Icons.close : Icons.search, color: Colors.black87),
+            icon: Icon(
+              isSearching ? Icons.close : Icons.search,
+              color: Colors.black87,
+            ),
             onPressed: toggleSearch,
           ),
         ],
       ),
+
+      // STATIC: Main screen content.
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'My Study Goals',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
-            ),
-            const SizedBox(height: 6),
-            const Text('Study smart and stay on track.',
-                style: TextStyle(color: Colors.black54, fontSize: 14)),
-            const SizedBox(height: 20),
-            // STATIC: Three statistics cards.
-            // CONNECTION: Values are calculated from all saved goals.
             Row(
               children: [
                 Expanded(
                   child: StatCard(
-                    title: 'Total Hours', value: totalHours,
-                    color: const Color(0xFF4F8790), icon: Icons.access_time,
+                    title: 'Total Hours',
+                    value: totalHours,
+                    color: const Color(0xFF4F8790),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: StatCard(
-                    title: 'Completed', value: completedGoals,
-                    color: const Color(0xFF729879), icon: Icons.check_circle,
+                    title: 'Completed',
+                    value: completedGoals,
+                    color: const Color(0xFF729879),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: StatCard(
-                    title: 'Remaining', value: remainingGoals,
-                    color: const Color(0xFFC18B58), icon: Icons.pending_actions,
+                    title: 'Remaining',
+                    value: remainingGoals,
+                    color: const Color(0xFFC18B58),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 25),
-            const Text('Your Goals',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87)),
+            const Text(
+              'My Study Goals',
+              style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87),
+            ),
             const SizedBox(height: 12),
             // CONNECTION: Pull down to reload goals from Firebase.
             Expanded(
@@ -298,7 +305,8 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
                       onRefresh: () => loadGoals(showLoading: false),
                       child: loadError != null
                           ? ListView(
-                              physics: const AlwaysScrollableScrollPhysics(),
+                              physics:
+                                  const AlwaysScrollableScrollPhysics(),
                               children: [
                                 SizedBox(
                                   height: 220,
@@ -306,11 +314,17 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Text(loadError!, textAlign: TextAlign.center,
-                                            style: const TextStyle(color: Colors.black54)),
+                                        Text(
+                                          loadError!,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                              color: Colors.black54),
+                                        ),
                                         const SizedBox(height: 12),
-                                        ElevatedButton(onPressed: loadGoals,
-                                            child: const Text('Try Again')),
+                                        ElevatedButton(
+                                          onPressed: loadGoals,
+                                          child: const Text('Try Again'),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -319,7 +333,8 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
                             )
                           : visibleGoals.isEmpty
                               ? ListView(
-                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
                                   children: [
                                     SizedBox(
                                       height: 220,
@@ -329,14 +344,17 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
                                               ? 'No goals found for "$searchQuery".'
                                               : 'No study goals yet.\nTap + to add your first goal.',
                                           textAlign: TextAlign.center,
-                                          style: const TextStyle(color: Colors.black54, fontSize: 16),
+                                          style: const TextStyle(
+                                              color: Colors.black54,
+                                              fontSize: 16),
                                         ),
                                       ),
                                     ),
                                   ],
                                 )
                               : ListView.builder(
-                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
                                   itemCount: visibleGoals.length,
                                   itemBuilder: (context, index) {
                                     final goal = visibleGoals[index];
@@ -346,15 +364,19 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
                                     return Card(
                                       color: const Color(0xFFF3F6F3),
                                       elevation: 0,
-                                      margin: const EdgeInsets.only(bottom: 10),
+                                      margin:
+                                          const EdgeInsets.only(bottom: 10),
                                       shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(14)),
+                                        borderRadius:
+                                            BorderRadius.circular(14),
+                                      ),
                                       child: ListTile(
                                         // CONNECTION: Tap a goal or checkbox to mark it complete.
                                         onTap: () => toggleGoal(id),
                                         leading: Checkbox(
                                           value: isDone,
-                                          activeColor: const Color(0xFF729879),
+                                          activeColor:
+                                              const Color(0xFF729879),
                                           onChanged: (_) => toggleGoal(id),
                                         ),
                                         title: Text(
@@ -364,14 +386,22 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
                                             decoration: isDone
                                                 ? TextDecoration.lineThrough
                                                 : TextDecoration.none,
-                                            color: isDone ? Colors.grey : Colors.black87,
+                                            color: isDone
+                                                ? Colors.grey
+                                                : Colors.black87,
                                           ),
                                         ),
-                                        subtitle: Text('${goal['hours']} study hours',
-                                            style: const TextStyle(color: Colors.black54)),
+                                        subtitle: Text(
+                                          '${goal['hours']} study hours',
+                                          style: const TextStyle(
+                                              color: Colors.black54),
+                                        ),
                                         // CONNECTION: Deletes the goal from Firebase.
                                         trailing: IconButton(
-                                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            color: Colors.redAccent,
+                                          ),
                                           onPressed: () => deleteGoal(id),
                                         ),
                                       ),
@@ -430,7 +460,10 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
         backgroundColor: Colors.white,
         // STATIC: Add Goal app bar.
         appBar: AppBar(
-          title: const Text('Add New Goal', style: TextStyle(color: Colors.black87)),
+          title: const Text(
+            'Add New Goal',
+            style: TextStyle(color: Colors.black87),
+          ),
           backgroundColor: Colors.white,
           iconTheme: const IconThemeData(color: Colors.black87),
         ),
@@ -442,27 +475,35 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Create A Study Goal',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+                const Text(
+                  'Create A Study Goal',
+                  style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87),
+                ),
                 const SizedBox(height: 25),
                 // STATIC: Subject input field.
                 TextFormField(
                   controller: _subjectController,
                   style: const TextStyle(color: Colors.black87),
                   decoration: InputDecoration(
-                    labelText: 'Subject or Goal Name',
-                    labelStyle: const TextStyle(color: Colors.black54),
-                    hintText: 'Example: Flutter Programming',
-                    hintStyle: const TextStyle(color: Colors.black38),
-                    prefixIcon: const Icon(Icons.book, color: Colors.black54),
+                    labelText: 'Enter Subject',
+                    labelStyle:
+                        const TextStyle(color: Colors.black54),
+                    hintStyle:
+                        const TextStyle(color: Colors.black38),
+                   
                     filled: true,
                     fillColor: const Color(0xFFF3F6F3),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12)),
                   ),
                   // LOGIC: Checks that the subject is not empty.
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Please enter a subject name'
-                      : null,
+                  validator: (value) =>
+                      value == null || value.trim().isEmpty
+                          ? 'Please enter a subject name'
+                          : null,
                 ),
                 const SizedBox(height: 20),
                 // STATIC: Study hours input field.
@@ -470,23 +511,32 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
                   controller: _hoursController,
                   keyboardType: TextInputType.number,
                   // CONNECTION: Allows digits only in the hours field.
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly
+                  ],
                   style: const TextStyle(color: Colors.black87),
                   decoration: InputDecoration(
-                    labelText: 'Study Hours',
-                    labelStyle: const TextStyle(color: Colors.black54),
+                    labelText: 'Hours',
+                    labelStyle:
+                        const TextStyle(color: Colors.black54),
                     hintText: 'Example: 3',
-                    hintStyle: const TextStyle(color: Colors.black38),
-                    prefixIcon: const Icon(Icons.access_time, color: Colors.black54),
+                    hintStyle:
+                        const TextStyle(color: Colors.black38),
+                   
                     filled: true,
                     fillColor: const Color(0xFFF3F6F3),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12)),
                   ),
                   // LOGIC: Checks that hours are greater than zero.
                   validator: (value) {
                     final hours = int.tryParse(value?.trim() ?? '');
-                    if (hours == null) return 'Please enter the study hours';
-                    if (hours <= 0) return 'Enter a number greater than zero';
+                    if (hours == null) {
+                      return 'Please enter the study hours';
+                    }
+                    if (hours <= 0) {
+                      return 'Enter a number greater than zero';
+                    }
                     return null;
                   },
                 ),
@@ -507,9 +557,10 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
                         // CONNECTION: Validates and returns the new goal.
                         onPressed: saveGoal,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF376B68),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          backgroundColor: const Color.fromARGB(255, 6, 6, 6),
+                          foregroundColor: const Color.fromARGB(255, 248, 246, 246),
+                          padding:
+                              const EdgeInsets.symmetric(vertical: 14),
                         ),
                         child: const Text('Save Goal'),
                       ),
