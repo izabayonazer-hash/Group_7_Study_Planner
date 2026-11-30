@@ -31,7 +31,7 @@ class MyStudyPlannerApp extends StatelessWidget {
         scaffoldBackgroundColor: Colors.white,
 
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF6366F1),
+          seedColor: const Color(0xFF376B68),
           brightness: Brightness.light,
         ),
 
@@ -68,7 +68,7 @@ class StatCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
 
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: const Color(0xFFF3F6F3),
         borderRadius: BorderRadius.circular(16),
       ),
 
@@ -118,6 +118,11 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
   // LOGIC: Stores goals retrieved from Firebase.
   List<Map<String, dynamic>> goals = [];
 
+  // LOGIC: Controls the search field at the top of the screen.
+  final TextEditingController _searchController = TextEditingController();
+  bool isSearching = false;
+  String searchQuery = '';
+
   bool isLoading = true;
   String? loadError;
 
@@ -128,12 +133,22 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
     loadGoals();
   }
 
+  // LOGIC: Releases the search controller when the screen is closed.
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   // LOGIC: Gets goals from Firebase.
-  Future<void> loadGoals() async {
-    setState(() {
-      isLoading = true;
-      loadError = null;
-    });
+  // showLoading is false during pull-to-refresh so the list stays visible.
+  Future<void> loadGoals({bool showLoading = true}) async {
+    if (showLoading) {
+      setState(() {
+        isLoading = true;
+        loadError = null;
+      });
+    }
 
     try {
       final savedGoals = await _databaseHelper.getGoals();
@@ -143,6 +158,7 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
       setState(() {
         goals = savedGoals;
         isLoading = false;
+        loadError = null;
       });
     } catch (error) {
       if (!mounted) return;
@@ -154,7 +170,19 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
     }
   }
 
-  // LOGIC: Calculates the total study hours.
+  // LOGIC: Returns goals that match the search text.
+  List<Map<String, dynamic>> get filteredGoals {
+    if (searchQuery.trim().isEmpty) {
+      return goals;
+    }
+
+    return goals.where((goal) {
+      final subject = (goal['subject'] as String).toLowerCase();
+      return subject.contains(searchQuery.trim().toLowerCase());
+    }).toList();
+  }
+
+  // LOGIC: Calculates the total study hours for all goals.
   int get totalHours {
     return goals.fold(
       0,
@@ -179,11 +207,25 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
     );
   }
 
+  // LOGIC: Opens or closes the search field.
+  void toggleSearch() {
+    setState(() {
+      isSearching = !isSearching;
+
+      if (!isSearching) {
+        _searchController.clear();
+        searchQuery = '';
+      }
+    });
+  }
+
   // LOGIC: Changes a goal's completion status in Firebase.
-  Future<void> toggleGoal(int index) async {
-    final goal = goals[index];
-    final String id = goal['id'] as String;
-    final bool newStatus = !(goal['done'] as bool);
+  Future<void> toggleGoal(String id) async {
+    final int index = goals.indexWhere((goal) => goal['id'] == id);
+
+    if (index == -1) return;
+
+    final bool newStatus = !(goals[index]['done'] as bool);
 
     try {
       await _databaseHelper.updateGoal(id, newStatus);
@@ -199,16 +241,14 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
   }
 
   // LOGIC: Deletes a selected goal from Firebase.
-  Future<void> deleteGoal(int index) async {
-    final String id = goals[index]['id'] as String;
-
+  Future<void> deleteGoal(String id) async {
     try {
       await _databaseHelper.deleteGoal(id);
 
       if (!mounted) return;
 
       setState(() {
-        goals.removeAt(index);
+        goals.removeWhere((goal) => goal['id'] == id);
       });
     } catch (error) {
       showError('Could not delete the goal. Please try again.');
@@ -249,20 +289,48 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
 
   @override
   Widget build(BuildContext context) {
+    final visibleGoals = filteredGoals;
+
     return Scaffold(
       backgroundColor: Colors.white,
 
-      // STATIC: App bar.
+      // STATIC: App bar with a search button.
       appBar: AppBar(
-        title: const Text(
-          'My Study Planner',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-          ),
-        ),
-        centerTitle: true,
+        title: isSearching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                style: const TextStyle(color: Colors.black87),
+                decoration: const InputDecoration(
+                  hintText: 'Search your goals...',
+                  hintStyle: TextStyle(color: Colors.black45),
+                  border: InputBorder.none,
+                ),
+                onChanged: (value) {
+                  setState(() {
+                    searchQuery = value;
+                  });
+                },
+              )
+            : const Text(
+                'My Study Planner',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+        centerTitle: !isSearching,
         backgroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip: isSearching ? 'Close search' : 'Search goals',
+            icon: Icon(
+              isSearching ? Icons.close : Icons.search,
+              color: Colors.black87,
+            ),
+            onPressed: toggleSearch,
+          ),
+        ],
       ),
 
       // STATIC: Main screen content.
@@ -294,14 +362,14 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
             const SizedBox(height: 20),
 
             // STATIC: Three statistics cards.
-            // CONNECTION: Each card receives its value from the getters.
+            // CONNECTION: Each card receives its value from all saved goals.
             Row(
               children: [
                 Expanded(
                   child: StatCard(
                     title: 'Total Hours',
                     value: totalHours,
-                    color: const Color(0xFF38BDF8),
+                    color: const Color(0xFF4F8790),
                     icon: Icons.access_time,
                   ),
                 ),
@@ -312,7 +380,7 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
                   child: StatCard(
                     title: 'Completed',
                     value: completedGoals,
-                    color: const Color(0xFF34D399),
+                    color: const Color(0xFF729879),
                     icon: Icons.check_circle,
                   ),
                 ),
@@ -323,7 +391,7 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
                   child: StatCard(
                     title: 'Remaining',
                     value: remainingGoals,
-                    color: const Color(0xFFA78BFA),
+                    color: const Color(0xFFC18B58),
                     icon: Icons.pending_actions,
                   ),
                 ),
@@ -343,112 +411,131 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
 
             const SizedBox(height: 12),
 
-            // CONNECTION: Displays goals retrieved from Firebase.
+            // CONNECTION: Pull down here to reload goals from Firebase.
             Expanded(
               child: isLoading
                   ? const Center(
                       child: CircularProgressIndicator(),
                     )
-
-                  : loadError != null
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                loadError!,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.black54,
+                  : RefreshIndicator(
+                      onRefresh: () => loadGoals(showLoading: false),
+                      child: loadError != null
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                SizedBox(
+                                  height: 220,
+                                  child: Center(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          loadError!,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            color: Colors.black54,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        ElevatedButton(
+                                          onPressed: loadGoals,
+                                          child: const Text('Try Again'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                              ),
-
-                              const SizedBox(height: 12),
-
-                              ElevatedButton(
-                                onPressed: loadGoals,
-                                child: const Text('Try Again'),
-                              ),
-                            ],
-                          ),
-                        )
-
-                      : goals.isEmpty
-
-                          // STATIC: Message shown when there are no goals.
-                          ? const Center(
-                              child: Text(
-                                'No study goals yet.\nTap + to add your first goal.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Colors.black54,
-                                  fontSize: 16,
-                                ),
-                              ),
+                              ],
                             )
-
-                          // CONNECTION: Builds the list of saved goals.
-                          : ListView.builder(
-                              itemCount: goals.length,
-
-                              itemBuilder: (context, index) {
-                                final goal = goals[index];
-                                final isDone = goal['done'] as bool;
-
-                                return Card(
-                                  color: const Color(0xFFF1F5F9),
-                                  elevation: 0,
-                                  margin: const EdgeInsets.only(bottom: 10),
-
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-
-                                  child: ListTile(
-                                    // CONNECTION: Tapping the goal marks it complete.
-                                    onTap: () => toggleGoal(index),
-
-                                    // CONNECTION: Checkbox updates the goal status.
-                                    leading: Checkbox(
-                                      value: isDone,
-                                      activeColor: const Color(0xFF34D399),
-                                      onChanged: (_) => toggleGoal(index),
-                                    ),
-
-                                    title: Text(
-                                      goal['subject'] as String,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-
-                                        decoration: isDone
-                                            ? TextDecoration.lineThrough
-                                            : TextDecoration.none,
-
-                                        color: isDone
-                                            ? Colors.grey
-                                            : Colors.black87,
+                          : visibleGoals.isEmpty
+                              ? ListView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  children: [
+                                    SizedBox(
+                                      height: 220,
+                                      child: Center(
+                                        child: Text(
+                                          searchQuery.trim().isNotEmpty
+                                              ? 'No goals found for "$searchQuery".'
+                                              : 'No study goals yet.\nTap + to add your first goal.',
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            color: Colors.black54,
+                                            fontSize: 16,
+                                          ),
+                                        ),
                                       ),
                                     ),
+                                  ],
+                                )
+                              : ListView.builder(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  itemCount: visibleGoals.length,
+                                  itemBuilder: (context, index) {
+                                    final goal = visibleGoals[index];
+                                    final String goalId =
+                                        goal['id'] as String;
+                                    final bool isDone =
+                                        goal['done'] as bool;
 
-                                    subtitle: Text(
-                                      '${goal['hours']} study hours',
-                                      style: const TextStyle(
-                                        color: Colors.black54,
+                                    return Card(
+                                      color: const Color(0xFFF3F6F3),
+                                      elevation: 0,
+                                      margin:
+                                          const EdgeInsets.only(bottom: 10),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(14),
                                       ),
-                                    ),
+                                      child: ListTile(
+                                        // CONNECTION: Tapping the goal marks it complete.
+                                        onTap: () => toggleGoal(goalId),
 
-                                    // CONNECTION: Deletes the goal from Firebase.
-                                    trailing: IconButton(
-                                      icon: const Icon(
-                                        Icons.delete_outline,
-                                        color: Colors.redAccent,
+                                        // CONNECTION: Checkbox updates the goal status.
+                                        leading: Checkbox(
+                                          value: isDone,
+                                          activeColor:
+                                              const Color(0xFF729879),
+                                          onChanged: (_) =>
+                                              toggleGoal(goalId),
+                                        ),
+
+                                        title: Text(
+                                          goal['subject'] as String,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            decoration: isDone
+                                                ? TextDecoration.lineThrough
+                                                : TextDecoration.none,
+                                            color: isDone
+                                                ? Colors.grey
+                                                : Colors.black87,
+                                          ),
+                                        ),
+
+                                        subtitle: Text(
+                                          '${goal['hours']} study hours',
+                                          style: const TextStyle(
+                                            color: Colors.black54,
+                                          ),
+                                        ),
+
+                                        // CONNECTION: Deletes the goal from Firebase.
+                                        trailing: IconButton(
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            color: Colors.redAccent,
+                                          ),
+                                          onPressed: () =>
+                                              deleteGoal(goalId),
+                                        ),
                                       ),
-                                      onPressed: () => deleteGoal(index),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
+                                    );
+                                  },
+                                ),
+                    ),
             ),
           ],
         ),
@@ -457,11 +544,10 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
       // CONNECTION: Opens the Add Goal screen.
       floatingActionButton: FloatingActionButton(
         onPressed: addGoal,
-        backgroundColor: const Color.fromARGB(255, 99, 241, 132),
-
+        backgroundColor: const Color(0xFF376B68),
         child: const Icon(
           Icons.add,
-          color: Colors.black,
+          color: Colors.white,
         ),
       ),
     );
@@ -565,7 +651,7 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
                   ),
 
                   filled: true,
-                  fillColor: const Color(0xFFF1F5F9),
+                  fillColor: const Color(0xFFF3F6F3),
 
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -608,7 +694,7 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
                   ),
 
                   filled: true,
-                  fillColor: const Color(0xFFF1F5F9),
+                  fillColor: const Color(0xFFF3F6F3),
 
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -655,7 +741,7 @@ class _AddGoalScreenState extends State<AddGoalScreen> {
                       onPressed: saveGoal,
 
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
+                        backgroundColor: const Color(0xFF376B68),
                         foregroundColor: Colors.white,
 
                         padding: const EdgeInsets.symmetric(
