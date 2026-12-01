@@ -223,192 +223,192 @@ class _StudyPlannerHomeState extends State<StudyPlannerHome> {
     return Scaffold(
       backgroundColor: Colors.white,
       // STATIC: App bar with search button.
-      appBar: AppBar(
-        title: isSearching
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                style: const TextStyle(color: Colors.black87),
-                decoration: const InputDecoration(
-                  hintText: 'Search your goals...',
-                  hintStyle: TextStyle(color: Colors.black45),
-                  border: InputBorder.none,
-                ),
-                onChanged: (value) => setState(() => searchQuery = value),
-              )
-            : const Text(
-                'My Study Planner',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold, color: Colors.black87),
-              ),
+  appBar: AppBar(
+   title: isSearching
+    ? TextField(
+    controller: _searchController,
+    autofocus: true,
+    style: const TextStyle(color: Colors.black87),
+    decoration: const InputDecoration(
+    hintText: 'Search your goals...',
+    hintStyle: TextStyle(color: Colors.black45),
+    border: InputBorder.none,
+    ),
+    onChanged: (value) => setState(() => searchQuery = value),
+    )
+    : const Text(
+    'My Study Planner',
+    style: TextStyle(
+    fontWeight: FontWeight.bold, color: Colors.black87),
+      ),
         centerTitle: !isSearching,
         backgroundColor: Colors.white,
         actions: [
           IconButton(
-            tooltip: isSearching ? 'Close search' : 'Search goals',
-            icon: Icon(
-              isSearching ? Icons.close : Icons.search,
-              color: Colors.black87,
-            ),
-            onPressed: toggleSearch,
+        tooltip: isSearching ? 'Close search' : 'Search goals',
+        icon: Icon(
+        isSearching ? Icons.close : Icons.search,
+        color: Colors.black87,
           ),
-        ],
+       onPressed: toggleSearch,
+       ),
+      ],
       ),
 
       // STATIC: Main screen content.
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+         Row(
+        children: [
+        Expanded(
+         child: StatCard(
+         title: 'Total Hours',
+        value: totalHours,
+        color: const Color(0xFF4F8790),
+        ),
+         ),
+        const SizedBox(width: 10),
+        Expanded(
+        child: StatCard(
+        title: 'Completed',
+        value: completedGoals,
+        color: const Color(0xFF729879),
+         ),
+         ),
+        const SizedBox(width: 10),
+          Expanded(
+          child: StatCard(
+          title: 'Remaining',
+          value: remainingGoals,
+          color: const Color(0xFFC18B58),
+           ),
+           ),
+          ],
+          ),
+    const SizedBox(height: 25),
+      const Text(
+      'My Study Goals',
+      style: TextStyle(
+      fontSize: 20,
+      fontWeight: FontWeight.bold,
+      color: Colors.black87),
+      ),
+      const SizedBox(height: 12),
+      // CONNECTION: Pull down to reload goals from Firebase.
+      Expanded(
+        child: isLoading
+        ? const Center(child: CircularProgressIndicator())
+       : RefreshIndicator(
+       onRefresh: () => loadGoals(showLoading: false),
+      child: loadError != null
+       ? ListView(
+        physics:
+        const AlwaysScrollableScrollPhysics(),
+        children: [
+        SizedBox(
+        height: 220,
+        child: Center(
+        child: Column(
+        mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: StatCard(
-                    title: 'Total Hours',
-                    value: totalHours,
-                    color: const Color(0xFF4F8790),
+          Text(
+          loadError!,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+                color: Colors.black54),
+                        ),
+                  const SizedBox(height: 12),
+                   ElevatedButton(
+                   onPressed: loadGoals,
+                  child: const Text('Try Again'),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: StatCard(
-                    title: 'Completed',
-                    value: completedGoals,
-                    color: const Color(0xFF729879),
+                  ],
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: StatCard(
-                    title: 'Remaining',
-                    value: remainingGoals,
-                    color: const Color(0xFFC18B58),
+                   ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 25),
-            const Text(
-              'My Study Goals',
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87),
-            ),
-            const SizedBox(height: 12),
-            // CONNECTION: Pull down to reload goals from Firebase.
-            Expanded(
-              child: isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : RefreshIndicator(
-                      onRefresh: () => loadGoals(showLoading: false),
-                      child: loadError != null
-                          ? ListView(
-                              physics:
-                                  const AlwaysScrollableScrollPhysics(),
-                              children: [
-                                SizedBox(
-                                  height: 220,
-                                  child: Center(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          loadError!,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                              color: Colors.black54),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        ElevatedButton(
-                                          onPressed: loadGoals,
-                                          child: const Text('Try Again'),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : visibleGoals.isEmpty
-                              ? ListView(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(),
-                                  children: [
-                                    SizedBox(
-                                      height: 220,
-                                      child: Center(
-                                        child: Text(
-                                          searchQuery.trim().isNotEmpty
-                                              ? 'No goals found for "$searchQuery".'
-                                              : 'No study goals yet.\nTap + to add your first goal.',
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                              color: Colors.black54,
-                                              fontSize: 16),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : ListView.builder(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(),
-                                  itemCount: visibleGoals.length,
-                                  itemBuilder: (context, index) {
-                                    final goal = visibleGoals[index];
-                                    final id = goal['id'] as String;
-                                    final isDone = goal['done'] as bool;
+                  ],
+                  )
+                 : visibleGoals.isEmpty
+                 ? ListView(
+                 physics:
+                const AlwaysScrollableScrollPhysics(),
+                children: [
+                SizedBox(
+                height: 220,
+                child: Center(
+                child: Text(
+                searchQuery.trim().isNotEmpty
+                ? 'No goals found for "$searchQuery".'
+                : 'No study goals yet.\nTap + to add your first goal.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                  color: Colors.black54,
+                  fontSize: 16),
+                  ),
+                  ),
+                  ),
+                  ],
+                  )
+                  : ListView.builder(
+                  physics:
+                  const AlwaysScrollableScrollPhysics(),
+                  itemCount: visibleGoals.length,
+                itemBuilder: (context, index) {
+               final goal = visibleGoals[index];
+              final id = goal['id'] as String;
+             final isDone = goal['done'] as bool;
 
-                                    return Card(
-                                      color: const Color(0xFFF3F6F3),
-                                      elevation: 0,
-                                      margin:
-                                          const EdgeInsets.only(bottom: 10),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(14),
-                                      ),
-                                      child: ListTile(
-                                        // CONNECTION: Tap a goal or checkbox to mark it complete.
-                                        onTap: () => toggleGoal(id),
-                                        leading: Checkbox(
-                                          value: isDone,
-                                          activeColor:
-                                              const Color(0xFF729879),
-                                          onChanged: (_) => toggleGoal(id),
-                                        ),
-                                        title: Text(
-                                          goal['subject'] as String,
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            decoration: isDone
-                                                ? TextDecoration.lineThrough
-                                                : TextDecoration.none,
-                                            color: isDone
-                                                ? Colors.grey
-                                                : Colors.black87,
-                                          ),
-                                        ),
-                                        subtitle: Text(
-                                          '${goal['hours']} study hours',
-                                          style: const TextStyle(
-                                              color: Colors.black54),
-                                        ),
-                                        // CONNECTION: Deletes the goal from Firebase.
-                                        trailing: IconButton(
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            color: Colors.redAccent,
-                                          ),
-                                          onPressed: () => deleteGoal(id),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                    ),
+            return Card(
+            color: const Color(0xFFF3F6F3),
+            elevation: 0,
+            margin:
+           const EdgeInsets.only(bottom: 10),
+          shape: RoundedRectangleBorder(
+         borderRadius:
+         BorderRadius.circular(14),
+          ),
+         child: ListTile(
+        // CONNECTION: Tap a goal or checkbox to mark it complete.
+        onTap: () => toggleGoal(id),
+        leading: Checkbox(
+       value: isDone,
+       activeColor:
+        const Color(0xFF729879),
+         onChanged: (_) => toggleGoal(id),
+          ),
+          title: Text(
+          goal['subject'] as String,
+          style: TextStyle(
+          fontWeight: FontWeight.w600,
+          decoration: isDone
+          ? TextDecoration.lineThrough
+          : TextDecoration.none,
+          color: isDone
+          ? Colors.grey
+          : Colors.black87,
+          ),
+          ),
+           subtitle: Text(
+           '${goal['hours']} study hours',
+            style: const TextStyle(
+             color: Colors.black54),
+              ),
+                // CONNECTION: Deletes the goal from Firebase.
+                  trailing: IconButton(
+                  icon: const Icon(
+                  Icons.delete_outline,
+                  color: Colors.redAccent,
+                   ),
+                  onPressed: () => deleteGoal(id),
+                  ),
+                  ),
+                  );
+                  },
+                  ),
+                  ),
             ),
           ],
         ),
